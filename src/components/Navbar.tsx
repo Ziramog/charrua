@@ -67,22 +67,7 @@ export default function Navbar() {
           onClick={close}
           aria-label="Charrúa Implementos Agrícolas, inicio"
         >
-          <Image
-            src="/Compacta.svg"
-            width={224}
-            height={47}
-            alt="Charrúa"
-            className="hidden md:block"
-            loading="eager"
-          />
-          <Image
-            src="/Nombre.svg"
-            width={150}
-            height={23}
-            alt="Charrúa"
-            className="md:hidden"
-            loading="eager"
-          />
+          <Image src="/Compacta.svg" width={224} height={47} alt="Charrúa" loading="eager" />
         </a>
         <nav className="main-links hidden min-[1120px]:flex" aria-label="Navegación principal">
           <div className="relative">

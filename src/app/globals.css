@@ -485,7 +485,7 @@ svg {
     width: 17px;
   }
   .wordmark img {
-    width: clamp(128px, 37vw, 160px);
+    width: clamp(138px, 41vw, 176px);
   }
 }
 @media (max-width: 355px) {
