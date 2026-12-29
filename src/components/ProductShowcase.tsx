@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { ArrowRight, ArrowUpRight, Maximize2, Minus, Plus, X } from "lucide-react";
@@ -18,13 +18,26 @@ const ConditionerViewer = dynamic(() => import("./acondicionador/ConditionerView
 type Product = (typeof products)[number];
 type Select = { onChoose: (choice: Choice) => void };
 
-function ProductDetail({ item, onChoose }: Select & { item: Product }) {
-  const [detail, setDetail] = useState<number | null>(0);
+function ProductDetail({
+  item,
+  index,
+  onChoose,
+}: Select & { item: Product; index: number }) {
+  const [detail, setDetail] = useState<number | null>(index === 0 ? 0 : null);
   const closeUp = useRef<HTMLDialogElement>(null);
 
   const interactive = item.slug === "cuerpo-acondicionador";
+  const reversed = index % 2 === 1;
+  const classes = [
+    "product-details",
+    interactive && "with-explorer",
+    reversed && "is-reversed",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <article className={interactive ? "product-details with-explorer" : "product-details"}>
+    <article id={item.slug} className={classes}>
       {interactive ? (
         <ConditionerViewer image={item.image} />
       ) : (
@@ -76,27 +89,31 @@ function ProductDetail({ item, onChoose }: Select & { item: Product }) {
         <div className="product-tag">
           <span />
           {item.tag}
+          {interactive && <b className="explorer-label">3D</b>}
         </div>
         <h3>{item.name}</h3>
         <p>{item.description}</p>
         <div className="callouts">
-          {item.points.map((part, i) => (
-            <div key={part.title} className="part">
-              <button
-                type="button"
-                aria-expanded={detail === i}
-                aria-controls={"part-" + i}
-                onClick={() => setDetail(detail === i ? null : i)}
-              >
-                <span>0{i + 1}</span>
-                {part.title}
-                {detail === i ? <Minus size={17} /> : <Plus size={17} />}
-              </button>
-              <div className="part-info" id={"part-" + i} aria-hidden={detail !== i}>
-                <p>{part.body}</p>
+          {item.points.map((part, i) => {
+            const partId = item.slug + "-part-" + i;
+            return (
+              <div key={part.title} className="part">
+                <button
+                  type="button"
+                  aria-expanded={detail === i}
+                  aria-controls={partId}
+                  onClick={() => setDetail(detail === i ? null : i)}
+                >
+                  <span>0{i + 1}</span>
+                  {part.title}
+                  {detail === i ? <Minus size={17} /> : <Plus size={17} />}
+                </button>
+                <div className="part-info" id={partId} aria-hidden={detail !== i}>
+                  <p>{part.body}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <a className="btn primary" href="#cotizador" onClick={() => onChoose(item.slug)}>
           Cotizar este implemento <ArrowRight size={18} />
@@ -129,23 +146,9 @@ function ProductDetail({ item, onChoose }: Select & { item: Product }) {
 }
 
 export default function ProductShowcase({ onChoose }: Select) {
-  const [active, setActive] = useState(0);
-  useEffect(() => {
-    const syncProduct = () => {
-      const index = products.findIndex((p) => window.location.hash === "#" + p.slug);
-      if (index >= 0) setActive(index);
-    };
-    syncProduct();
-    window.addEventListener("hashchange", syncProduct);
-    return () => window.removeEventListener("hashchange", syncProduct);
-  }, []);
-
   return (
     <>
-      <section id="productos" className="wrap relative section-pad">
-        {products.map((p) => (
-          <span key={p.slug} id={p.slug} className="absolute top-0" />
-        ))}
+      <section id="productos" className="wrap section-pad">
         <div className="catalog-head">
           <div>
             <p className="kicker">
@@ -153,23 +156,15 @@ export default function ProductShowcase({ onChoose }: Select) {
             </p>
             <h2 className="title">Implementos</h2>
           </div>
-          <div className="switcher" role="group" aria-label="Elegí un implemento para explorar">
-            {products.map((item, i) => (
-              <button
-                key={item.slug}
-                aria-pressed={active === i}
-                onClick={() => {
-                  setActive(i);
-                  window.history.replaceState(null, "", "#" + item.slug);
-                }}
-              >
-                {item.short}
-                {item.slug === "cuerpo-acondicionador" && <span className="explorer-label">3D</span>}
-              </button>
-            ))}
-          </div>
+          <p className="catalog-note">
+            Dos soluciones para la línea de siembra, adaptables a todas las marcas de sembradoras.
+          </p>
         </div>
-        <ProductDetail key={active} item={products[active]} onChoose={onChoose} />
+        <div className="catalog-list">
+          {products.map((item, i) => (
+            <ProductDetail key={item.slug} item={item} index={i} onChoose={onChoose} />
+          ))}
+        </div>
       </section>
 
       <section id="repuestos">
