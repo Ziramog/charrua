@@ -22,8 +22,8 @@ export const products = [
     name: "Barre-rastrojos Charrúa",
     short: "Barre-rastrojos",
     tag: "Patente AR y EE. UU. · INPI N.º 97773",
-    image: "/editorial/despeje.webp",
-    aspect: 1,
+    image: "/editorial/barre-rastrojos.webp",
+    aspect: 550 / 474,
     description:
       "Aparta la cobertura vegetal de la línea antes de que pase la cuchilla de corte. El rastrojo queda entre los surcos.",
     points: [

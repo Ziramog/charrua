@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { ArrowRight, ArrowUpRight, Maximize2, Minus, Plus, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Minus, Plus } from "lucide-react";
 import { parts, products, type Choice } from "@/data/products";
 import { Stripes } from "./Marks";
 
@@ -18,78 +18,52 @@ const ConditionerViewer = dynamic(() => import("./acondicionador/ConditionerView
 type Product = (typeof products)[number];
 type Select = { onChoose: (choice: Choice) => void };
 
+function RowCleanerViewer({ image }: { image: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = host.current!;
+    let cancelled = false;
+    let dispose: (() => void) | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      void import("./barre.mjs").then(({ mountRowCleaner }) => {
+        if (!cancelled) dispose = mountRowCleaner(node, image);
+      }).catch(() => {
+        // La foto de fábrica queda disponible si falla la descarga del visor.
+        if (!cancelled && node.shadowRoot) node.shadowRoot.innerHTML = "<slot></slot>";
+      });
+    }, { rootMargin: "560px" });
+    observer.observe(node);
+    return () => { cancelled = true; observer.disconnect(); dispose?.(); };
+  }, [image]);
+  return (
+    <div ref={host} className="min-w-0">
+      <Image src={image} alt="Barre-rastrojos Charrúa" width={550} height={474} unoptimized className="mx-auto" />
+    </div>
+  );
+}
+
 function ProductDetail({
   item,
   index,
   onChoose,
 }: Select & { item: Product; index: number }) {
   const [detail, setDetail] = useState<number | null>(index === 0 ? 0 : null);
-  const closeUp = useRef<HTMLDialogElement>(null);
-
-  const interactive = item.slug === "cuerpo-acondicionador";
   const reversed = index % 2 === 1;
-  const classes = [
-    "product-details",
-    interactive && "with-explorer",
-    reversed && "is-reversed",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
+  const classes = "product-details with-explorer" + (reversed ? " is-reversed" : "");
   return (
     <article id={item.slug} className={classes}>
-      {interactive ? (
+      {item.slug === "cuerpo-acondicionador" ? (
         <ConditionerViewer image={item.image} />
       ) : (
-        <figure className="studio">
-          <div
-            className="drawing"
-            style={{ aspectRatio: item.aspect, maxWidth: item.aspect === 1 ? "70%" : "93%" }}
-          >
-            <Image
-              src={item.image}
-              alt={"Vista conceptual del " + item.name}
-              fill
-              unoptimized
-              className="object-contain"
-            />
-            {item.points.map((part, i) => (
-              <button
-                type="button"
-                className="marker"
-                aria-label={"Detalle de " + part.title}
-                aria-pressed={detail === i}
-                key={part.title}
-                style={{ left: part.x + "%", top: part.y + "%" }}
-                onClick={() => setDetail(i)}
-              >
-                <span>0{i + 1}</span>
-              </button>
-            ))}
-          </div>
-          <figcaption className="studio-caption">
-            <span>
-              <span className="desktop-legend">Vista conceptual</span>
-              <span className="mobile-legend" aria-live="polite">
-                {detail === null ? "Vista conceptual" : "0" + (detail + 1) + " · " + item.points[detail].title}
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => closeUp.current?.showModal()}
-              aria-label="Ampliar vista"
-              aria-haspopup="dialog"
-            >
-              <Maximize2 size={18} />
-            </button>
-          </figcaption>
-        </figure>
+        <RowCleanerViewer image={item.image} />
       )}
       <div className="details">
         <div className="product-tag">
           <span />
           {item.tag}
-          {interactive && <b className="explorer-label">3D</b>}
+          <b className="explorer-label">3D</b>
         </div>
         <h3>{item.name}</h3>
         <p>{item.description}</p>
@@ -119,28 +93,6 @@ function ProductDetail({
           Cotizar este implemento <ArrowRight size={18} />
         </a>
       </div>
-      {!interactive && (
-        <dialog
-          ref={closeUp}
-          className="zoom"
-          aria-label={item.name}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) closeUp.current?.close();
-          }}
-        >
-          <div>
-            <button
-              aria-label="Cerrar ampliación"
-              className="close-zoom"
-              onClick={() => closeUp.current?.close()}
-            >
-              <X />
-            </button>
-            <Image src={item.image} width={1200} height={1200 / item.aspect} alt={item.name} unoptimized />
-            <p>{item.name} · Vista conceptual</p>
-          </div>
-        </dialog>
-      )}
     </article>
   );
 }
