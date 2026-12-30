@@ -527,24 +527,6 @@ svg {
   object-position: right top;
   pointer-events: none;
 }
-.motion-toggle {
-  position: absolute;
-  left: max(var(--margin), 50% - 840px);
-  bottom: calc(5.5% - 10px);
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  color: white;
-  background: #142a222b;
-  border: 1px solid #ffffffa6;
-  border-radius: 50%;
-  z-index: 3;
-  backdrop-filter: blur(6px);
-}
-.motion-toggle:hover {
-  background: #142a2275;
-}
 
 .cover::after {
   content: "";
@@ -616,7 +598,6 @@ svg {
 .bottom-line {
   position: absolute;
   bottom: 5.5%;
-  padding-left: 58px;
   padding-right: max(0px, var(--wa-right) + var(--wa-size) + 16px - var(--margin));
   left: 0;
   right: 0;
@@ -846,15 +827,7 @@ svg {
     background: white;
   }
   .hero .bottom-line {
-    padding-left: 0;
     bottom: calc(var(--foot) + 12px);
-  }
-  .motion-toggle {
-    left: auto;
-    right: calc(var(--wa-right) + var(--wa-size) + 12px);
-    bottom: calc(var(--wa-bottom) + (var(--wa-size) - 44px) / 2);
-    width: 44px;
-    height: 44px;
   }
   .figure-link {
     display: none;
@@ -933,11 +906,6 @@ svg {
   .watch span {
     width: 32px;
     height: 32px;
-  }
-  .motion-toggle {
-    left: auto;
-    right: calc(var(--wa-right) + var(--wa-size) + 12px);
-    bottom: calc(var(--wa-bottom) + 4px);
   }
 }
 .scroll-hint {

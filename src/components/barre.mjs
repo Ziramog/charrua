@@ -319,7 +319,8 @@ export function mountRowCleaner(host,photoURL){
   const keys=[],pins=[],abort=new AbortController(),on=(el,type,fn)=>el.addEventListener(type,fn,{signal:abort.signal});
   const thumbnail=doc.createElement('canvas');thumbnail.width=thumbnail.height=160;
   const thumbCtx=thumbnail.getContext('2d');
-  let model=false, selected=0, yaw=views[0][0],pitch=views[0][1],spin=0,zoom=1,held=null,hover=-1,play=false,visible=true,last=0,req=0,px=0,py=0,prevOverflow='';
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let model=true, selected=0, yaw=views[0][0],pitch=views[0][1],spin=0,zoom=1,held=null,hover=-1,play=!motion.matches,visible=false,last=0,req=0,px=0,py=0,prevOverflow='';
   pieces.forEach(([label,name,,x,y,x2],i)=>{
     const tab=doc.createElement('button');tab.type='button';tab.title=name;tab.setAttribute('aria-label',i?'Explorar '+name:'Ver conjunto completo');
     thumbCtx.putImageData(new ImageData(pen(i,160),160,160),0,0);
@@ -360,7 +361,7 @@ export function mountRowCleaner(host,photoURL){
     $('.wide').title=pop.open?'Cerrar ampliación':'Ampliar explorador';$('.wide').setAttribute('aria-label',$('.wide').title);
     queue()
   }
-  function reset(){[yaw,pitch]=views[selected];zoom=1;px=py=spin=last=0;held=null;play=false;highlight(-1);update()}
+  function reset(){[yaw,pitch]=views[selected];zoom=1;px=py=spin=last=0;held=null;play=model&&!motion.matches;highlight(-1);update()}
   function select(i,three){selected=i;model=three;reset()}
   function queue(){if(!req&&model&&(visible||pop.open)&&!doc.hidden)req=requestAnimationFrame(draw)}
   function draw(now){
@@ -378,8 +379,9 @@ export function mountRowCleaner(host,photoURL){
     if(play)queue()
   }
   function toggle(){
-    if(!model)select(0,true);
-    play=!play;last=0;update()
+    if(!model){select(0,true);play=true}
+    else play=!play;
+    last=0;update()
   }
   function mag(d){zoom=clamp(zoom+d,1,2.5);if(zoom===1)px=py=0;update()}
   function expand(){
@@ -437,6 +439,7 @@ export function mountRowCleaner(host,photoURL){
   });
   const ro=new ResizeObserver(()=>{pinLength();queue()});ro.observe(stage);
   const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;last=0;queue()});io.observe(host);
+  on(motion,'change',()=>{play=model&&!motion.matches;last=0;update()});
   on(doc,'visibilitychange',()=>{last=0;queue()});update();
   return ()=>{abort.abort();io.disconnect();ro.disconnect();cancelAnimationFrame(req);if(pop.open){pop.close();doc.body.style.overflow=prevOverflow}root.replaceChildren()}
 }

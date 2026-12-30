@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowDown, ArrowUpRight, ChevronDown, MapPin, Pause, Play, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, ChevronDown, MapPin, Play, X } from "lucide-react";
 import { Stripes } from "./Marks";
 
 const portraitRule = "(max-aspect-ratio: 9/10), (max-width: 699px) and (orientation: portrait)";
@@ -24,9 +24,8 @@ const clipProps = {
 function Cover({ suspended }: { suspended: boolean }) {
   const first = useRef<HTMLVideoElement>(null);
   const second = useRef<HTMLVideoElement>(null);
-  const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
-  const controls = useRef<{ toggle: () => void; suspend: (value: boolean) => void } | null>(null);
+  const setSuspended = useRef<((value: boolean) => void) | null>(null);
 
   useEffect(() => {
     const main = first.current!;
@@ -37,13 +36,12 @@ function Cover({ suspended }: { suspended: boolean }) {
     const network = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     let active = main;
     let visible = main.getBoundingClientRect().bottom > 0;
-    let paused: boolean | null = null;
     let inDialog = false;
     let disposed = false;
 
     function canPlay() {
       return !disposed && visible && !document.hidden && !inDialog &&
-        !(paused ?? (motion.matches || network?.saveData));
+        !motion.matches && !network?.saveData;
     }
 
     function play(clip: HTMLVideoElement) {
@@ -55,8 +53,6 @@ function Cover({ suspended }: { suspended: boolean }) {
         if (clip === extra) {
           main.loop = true;
           play(main);
-        } else {
-          setRunning(false);
         }
       });
     }
@@ -75,7 +71,6 @@ function Cover({ suspended }: { suspended: boolean }) {
       }
       if (!canPlay()) {
         active.pause();
-        setRunning(false);
         return;
       }
       if (!main.hasAttribute("src")) {
@@ -89,16 +84,11 @@ function Cover({ suspended }: { suspended: boolean }) {
       if (event.target !== active || !canPlay()) return;
       // Conservamos el último cuadro hasta que el otro video se esté reproduciendo.
       for (const clip of clips) clip.style.opacity = clip === active ? "1" : "0";
-      setRunning(true);
       setFailed(false);
       if (portrait.matches && !extra.hasAttribute("src")) {
         extra.preload = "auto";
         extra.src = mobileSecond;
       }
-    }
-
-    function onPaused(event: Event) {
-      if (event.target === active && active.paused && !active.ended) setRunning(false);
     }
 
     function onEnded(event: Event) {
@@ -111,20 +101,13 @@ function Cover({ suspended }: { suspended: boolean }) {
         main.loop = true;
         if (active === extra) play(main);
       } else {
-        setRunning(false);
         setFailed(true);
       }
     }
 
-    controls.current = {
-      toggle() {
-        paused = !active.paused;
-        sync();
-      },
-      suspend(value) {
-        inDialog = value;
-        sync();
-      },
+    setSuspended.current = (value) => {
+      inDialog = value;
+      sync();
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -133,7 +116,6 @@ function Cover({ suspended }: { suspended: boolean }) {
     observer.observe(main);
     for (const clip of clips) {
       clip.addEventListener("playing", onPlaying);
-      clip.addEventListener("pause", onPaused);
       clip.addEventListener("ended", onEnded);
       clip.addEventListener("error", onError);
     }
@@ -142,11 +124,10 @@ function Cover({ suspended }: { suspended: boolean }) {
     document.addEventListener("visibilitychange", sync);
     return () => {
       disposed = true;
-      controls.current = null;
+      setSuspended.current = null;
       observer.disconnect();
       for (const clip of clips) {
         clip.removeEventListener("playing", onPlaying);
-        clip.removeEventListener("pause", onPaused);
         clip.removeEventListener("ended", onEnded);
         clip.removeEventListener("error", onError);
         clip.pause();
@@ -158,40 +139,25 @@ function Cover({ suspended }: { suspended: boolean }) {
   }, []);
 
   useEffect(() => {
-    controls.current?.suspend(suspended);
+    setSuspended.current?.(suspended);
   }, [suspended]);
 
-  const label = running ? "Pausar video de portada" : "Reproducir video de portada";
-
   return (
-    <>
-      <div className="cover">
-        <picture>
-          <source media={portraitRule} srcSet="/media/lote-movil.jpg?v=disco-rojo-1" />
-          <Image
-            src="/media/lote.jpg?v=6"
-            alt="Barre-rastrojos Charrúa trabajando en la línea de siembra, ilustración de campaña"
-            fill
-            fetchPriority="high"
-            loading="eager"
-            unoptimized
-          />
-        </picture>
-        <video {...clipProps} ref={first} hidden={failed} />
-        <video {...clipProps} ref={second} hidden={failed} />
-      </div>
-      {!failed && (
-        <button
-          type="button"
-          className="motion-toggle"
-          aria-label={label}
-          title={label}
-          onClick={() => controls.current?.toggle()}
-        >
-          {running ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-        </button>
-      )}
-    </>
+    <div className="cover">
+      <picture>
+        <source media={portraitRule} srcSet="/media/lote-movil.jpg?v=disco-rojo-1" />
+        <Image
+          src="/media/lote.jpg?v=6"
+          alt="Barre-rastrojos Charrúa trabajando en la línea de siembra, ilustración de campaña"
+          fill
+          fetchPriority="high"
+          loading="eager"
+          unoptimized
+        />
+      </picture>
+      <video {...clipProps} ref={first} hidden={failed} />
+      <video {...clipProps} ref={second} hidden={failed} />
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type KeyboardEvent } from "react";
 import { Box, Maximize2, Minimize2, Minus, Pause, Play, Plus, RotateCcw, X } from "lucide-react";
 import { angles, makeRenderer, mount } from "./motor.mjs";
 import css from "./viewer.module.css";
@@ -14,7 +14,13 @@ const pieces = [
   { name: "Barre-rastrojos", x: 1343, y: 515, speed: 1.41, body: "El disco dentado aparta el rastrojo antes del paso de la cuchilla." },
 ];
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
-const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionQuery = "(prefers-reduced-motion: reduce)";
+const reduced = () => window.matchMedia(motionQuery).matches;
+const subscribeReduced = (onChange: () => void) => {
+  const mq = window.matchMedia(motionQuery);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
 function partAt(event: PointerEvent<HTMLDivElement>) {
   const button = (event.target as Element).closest<HTMLElement>("[data-part]");
   if (button) return Number(button.dataset.part);
@@ -53,7 +59,9 @@ export default function ConditionerViewer({ image }: { image: string }) {
   const theta = useRef(pieces.map(() => 0));
   const [active, setActive] = useState(-1);
   const [hover, setHover] = useState(-1);
-  const [motion, setMotion] = useState(false);
+  const prefersReduced = useSyncExternalStore(subscribeReduced, reduced, () => true);
+  const [motionPref, setMotionPref] = useState<boolean | null>(null);
+  const motion = motionPref ?? !prefersReduced;
   const [zoom, setZoom] = useState(100);
   const [large, setLarge] = useState(false);
   const [ready, setReady] = useState(false);
@@ -161,13 +169,12 @@ export default function ConditionerViewer({ image }: { image: string }) {
     drag.current = null;
     pose.current = makePose(id);
     if (sheet.current) sheet.current.style.translate = "";
-    setZoom(100); setHover(-1); setMotion(false);
+    setZoom(100); setHover(-1); setMotionPref(null);
     redraw.current();
   }
   function select(id: number, keyboard = false) {
     reset(id);
     setActive(id);
-    setMotion(id !== -1 && !reduced());
     if (keyboard) requestAnimationFrame(() => {
       if (id >= 0) single.current?.focus({ preventScroll: true });
       else root.current?.querySelector<HTMLElement>('[data-part="' + active + '"]')?.focus({ preventScroll: true });
@@ -194,7 +201,7 @@ export default function ConditionerViewer({ image }: { image: string }) {
     if (event.button !== 0 || !event.isPrimary || (event.target as Element).closest("button")) return;
     const start = { x: event.clientX, y: event.clientY };
     drag.current = { ...start, start, id: current ? -1 : partAt(event), pointer: event.pointerId, moved: false };
-    if (current) setMotion(false);
+    if (current) setMotionPref(false);
     if (current || zoom > 100) event.currentTarget.setPointerCapture(event.pointerId);
   }
   function move(event: PointerEvent<HTMLDivElement>) {
@@ -234,7 +241,7 @@ export default function ConditionerViewer({ image }: { image: string }) {
     if (event.key === "-") magnify(-20);
     if (!current || !event.key.startsWith("Arrow")) return;
     event.preventDefault();
-    setMotion(false);
+    setMotionPref(false);
     const p = pose.current;
     p.yaw += event.key === "ArrowRight" ? .16 : event.key === "ArrowLeft" ? -.16 : 0;
     p.pitch = clamp(p.pitch + (event.key === "ArrowDown" ? .16 : event.key === "ArrowUp" ? -.16 : 0), -1.51, 1.51);
@@ -259,7 +266,7 @@ export default function ConditionerViewer({ image }: { image: string }) {
         ) : (
           <div className={css.label}><Box size={19} /> <span>Explorá en </span>3D</div>
         )}
-        <button type="button" className={css.play} aria-pressed={motion} onClick={() => { setHover(-1); setMotion(!motion); }}>
+        <button type="button" className={css.play} aria-pressed={motion} onClick={() => { setHover(-1); setMotionPref(!motion); }}>
           {motion ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
           <span>{action}</span>
         </button>
